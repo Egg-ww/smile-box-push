@@ -23,8 +23,6 @@
   <p class="note">生徒会役員専用です。登録すると、新しい意見やSOSが届いたときにこの端末へ通知が来ます。通知に意見の内容や名前は表示されません。</p>
   <label for="name">名前（誰の端末か分かるように）</label>
   <input id="name" type="text" placeholder="例：りく">
-  <label for="code">登録コード（役員にだけ伝えられているもの）</label>
-  <input id="code" type="password" autocomplete="off">
   <button id="register">通知を受け取る</button>
   <div id="status"></div>
   <p class="note">iPhoneの場合は、先にこのページを「ホーム画面に追加」してから、追加したアイコンで開いて登録してください。</p>
@@ -51,9 +49,8 @@ const button = document.getElementById('register');
 
 button.addEventListener('click', async () => {
   const name = document.getElementById('name').value.trim();
-  const code = document.getElementById('code').value.trim();
-  if (!name || !code) {
-    statusEl.textContent = '名前と登録コードを入力してください。';
+  if (!name) {
+    statusEl.textContent = '名前を入力してください。';
     return;
   }
   button.disabled = true;
@@ -72,10 +69,11 @@ button.addEventListener('click', async () => {
     const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: registration });
     if (!token) throw new Error('端末トークンを取得できませんでした');
 
-    statusEl.textContent = '登録しています…';
-    const form = new URLSearchParams({ action: 'register', code, token, name });
-    await fetch(GAS_URL, { method: 'POST', mode: 'no-cors', body: form });
-    statusEl.textContent = '登録が完了しました。\nテスト通知が届くか、担当者に確認してもらってください。';
+    statusEl.innerHTML = '端末トークンを発行しました。下の文字列をコピーして、スマイルボックスの役員モードにある「🔔 通知登録」に貼り付けてください。<br><textarea id="deviceToken" readonly style="width:100%;height:90px;margin-top:10px;font-size:12px;">' + token + '</textarea><button id="copyToken" type="button">トークンをコピー</button>';
+    document.getElementById('copyToken').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(token);
+      document.getElementById('copyToken').textContent = 'コピーしました';
+    });
   } catch (e) {
     statusEl.textContent = '登録に失敗しました：' + e.message;
     button.disabled = false;
