@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>スマイルボックス 通知登録</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 24px; background: #fff7e6; color: #333; }
+  .card { max-width: 480px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+  h1 { font-size: 20px; margin-top: 0; }
+  label { display: block; margin: 16px 0 6px; font-weight: bold; }
+  input { width: 100%; box-sizing: border-box; padding: 12px; font-size: 16px; border: 1px solid #ccc; border-radius: 8px; }
+  button { width: 100%; margin-top: 20px; padding: 14px; font-size: 16px; font-weight: bold; color: #fff; background: #f59e0b; border: none; border-radius: 8px; }
+  button:disabled { background: #ccc; }
+  #status { margin-top: 16px; line-height: 1.6; white-space: pre-wrap; }
+  .note { font-size: 13px; color: #666; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>スマイルボックス 通知登録</h1>
+  <p class="note">生徒会役員専用です。登録すると、新しい意見やSOSが届いたときにこの端末へ通知が来ます。通知に意見の内容や名前は表示されません。</p>
+  <label for="name">名前（誰の端末か分かるように）</label>
+  <input id="name" type="text" placeholder="例：りく">
+  <label for="code">登録コード（役員にだけ伝えられているもの）</label>
+  <input id="code" type="password" autocomplete="off">
+  <button id="register">通知を受け取る</button>
+  <div id="status"></div>
+  <p class="note">iPhoneの場合は、先にこのページを「ホーム画面に追加」してから、追加したアイコンで開いて登録してください。</p>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js';
+import { getMessaging, getToken } from 'https://www.gstatic.com/firebasejs/10.13.2/firebase-messaging.js';
+
+// ↓ Firebaseコンソールで発行される値に置き換える（公開してよい値）
+const firebaseConfig = {
+  apiKey: 'AIzaSyAh6OsNu4DrPeRVj114m4pWUKwSfvegWZg',
+  authDomain: 'smile-box-f8248.firebaseapp.com',
+  projectId: 'smile-box-f8248',
+  messagingSenderId: '175414357623',
+  appId: '1:175414357623:web:e8c5bd6358a68f6b7f6072'
+};
+const VAPID_KEY = 'BPQYvndyw3vPNZhD3FdgBvcEfSB4K3gX3WK4kS3rp5Jmexd_QW7mDxqBS6qlqHJzC2U-zfwOHgeMmNoOMDjM_Aw';
+// スマイルボックス本体（GAS）のURL
+const GAS_URL = 'https://script.google.com/a/macros/fcs.ed.jp/s/AKfycbwPhwVG8skTvYU4qmTKLLA_jYHVGFbne2H5cAObPFUYPlZVQ1uZ3Vqwi2f0QRNJTCQt/exec';
+
+const statusEl = document.getElementById('status');
+const button = document.getElementById('register');
+
+button.addEventListener('click', async () => {
+  const name = document.getElementById('name').value.trim();
+  const code = document.getElementById('code').value.trim();
+  if (!name || !code) {
+    statusEl.textContent = '名前と登録コードを入力してください。';
+    return;
+  }
+  button.disabled = true;
+  try {
+    statusEl.textContent = '通知の許可を確認しています…';
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      statusEl.textContent = '通知が許可されませんでした。ブラウザの設定でこのサイトの通知を許可してください。';
+      button.disabled = false;
+      return;
+    }
+    const app = initializeApp(firebaseConfig);
+    const messaging = getMessaging(app);
+    const registration = await navigator.serviceWorker.register('firebase-messaging-sw.js');
+    const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: registration });
+    if (!token) throw new Error('端末トークンを取得できませんでした');
+
+    statusEl.textContent = '登録しています…';
+    const form = new URLSearchParams({ action: 'register', code, token, name });
+    await fetch(GAS_URL, { method: 'POST', mode: 'no-cors', body: form });
+    statusEl.textContent = '登録が完了しました。\nテスト通知が届くか、担当者に確認してもらってください。';
+  } catch (e) {
+    statusEl.textContent = '登録に失敗しました：' + e.message;
+    button.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
